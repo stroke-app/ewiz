@@ -411,7 +411,9 @@ public enum HelperBuild {
     ///        is reported as about to ("settling"), since macOS can take a minute to start.
     ///   v35: when macOS sets its own limit aside (battery mitigations) and charges past it,
     ///        the adapter holds the limit instead, running down to 2 under and back.
-    public static let version = 35
+    ///   v36: commands the helper runs time out after 10 s. A `pkill` stuck on a Mac under
+    ///        heavy load held the helper before it opened its socket ("Starting helper...").
+    public static let version = 36
 }
 
 public enum ControlError: Error, CustomStringConvertible {
