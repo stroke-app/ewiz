@@ -22,7 +22,9 @@ enum LegacyHelper {
                 Thread.sleep(forTimeInterval: 0.1)
             }
         }
-        Shell.run("/usr/bin/pkill", ["-f", "^\(LegacyBattlify.helperBinary)"])
+        if fm.fileExists(atPath: LegacyBattlify.helperBinary) {
+            Shell.run("/usr/bin/pkill", ["-f", "^\(LegacyBattlify.helperBinary)"])
+        }
 
         // Its config, history, sealed-sleep snapshot and charge-limit ownership come with
         // us, so the handover is invisible: same limit, same history, and the macOS limit
