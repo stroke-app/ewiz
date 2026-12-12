@@ -112,7 +112,7 @@ public struct ControlResponse: Codable, Sendable {
     public var lowPowerModeEnabled: Bool
     /// Current state of each PowerToggle, keyed by its raw pmset key.
     public var powerToggles: [String: Bool]
-    /// Why charging is paused: "limit", "heat", "paused", or nil.
+    /// Why charging is paused: "limit", "heat", "load", "paused", or nil.
     public var pauseReason: String?
     public var magSafeSupported: Bool
     public var dischargeSupported: Bool
@@ -413,7 +413,9 @@ public enum HelperBuild {
     ///        the adapter holds the limit instead, running down to 2 under and back.
     ///   v36: commands the helper runs time out after 10 s. A `pkill` stuck on a Mac under
     ///        heavy load held the helper before it opened its socket ("Starting helper...").
-    public static let version = 36
+    ///   v37: "pause charging under heavy load": charging is held while the Mac works hard
+    ///        (CPU or thermal pressure) and resumes when it calms down. See `LoadPause`.
+    public static let version = 37
 }
 
 public enum ControlError: Error, CustomStringConvertible {

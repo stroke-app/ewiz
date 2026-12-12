@@ -79,6 +79,10 @@ final class ChargeLimitStore: ObservableObject {
     @Published var dischargeEnabled = false
     /// "Don't charge while plugged in": hold the level exactly where it is.
     @Published var holdCharge = false
+    /// Hold charging while the Mac is working hard. See `LoadPause`.
+    @Published var pauseUnderLoad = false
+    @Published var pauseUnderLoadCpu = LoadPause.defaultCpuPercent
+    @Published var pauseUnderLoadFloor = LoadPause.defaultFloor
     /// Whether this Mac has macOS High Power Mode at all, and whether it's on. Most Macs
     /// don't — it's a Max-chip and desktop feature — so Extreme Performance has to be
     /// able to say which of its levers actually exist here.
@@ -410,6 +414,9 @@ final class ChargeLimitStore: ObservableObject {
         cfg.magSafeLedEnabled = (magSafeLedMode == .status) // keep legacy flag in sync
         cfg.dischargeEnabled = dischargeEnabled
         cfg.holdCharge = holdCharge
+        cfg.pauseUnderLoad = pauseUnderLoad
+        cfg.pauseUnderLoadCpu = pauseUnderLoadCpu
+        cfg.pauseUnderLoadFloor = pauseUnderLoadFloor
         cfg.disableChargingBeforeSleep = disableChargingBeforeSleep
         cfg.preventIdleSleep = preventIdleSleep
         cfg.sealedSleepHibernateAfter = sealedSleepHibernateAfter
@@ -791,6 +798,9 @@ final class ChargeLimitStore: ObservableObject {
         set(\.magSafeSupported, r.magSafeSupported)
         set(\.dischargeEnabled, r.config.dischargeEnabled)
         set(\.holdCharge, r.config.holdCharge)
+        set(\.pauseUnderLoad, r.config.pauseUnderLoad)
+        set(\.pauseUnderLoadCpu, r.config.pauseUnderLoadCpu)
+        set(\.pauseUnderLoadFloor, r.config.pauseUnderLoadFloor)
         set(\.highPowerModeSupported, r.highPowerModeSupported)
         set(\.highPowerMode, r.highPowerModeEnabled)
         set(\.sensors, r.sensors)

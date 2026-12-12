@@ -59,6 +59,8 @@ public enum ChargePause: Equatable, Sendable {
     /// A timed pause, or "until I resume".
     case user
     case heat
+    /// The Mac is working hard and "pause under heavy load" is holding the charge.
+    case load
     /// The helper waits a moment after wake before charging.
     case settling
     case schedule
@@ -203,6 +205,7 @@ public struct ChargeDisplay: Equatable, Sendable {
 
         switch i.pauseReason {
         case "heat":     return .paused(.heat)
+        case "load":     return .paused(.load)
         case "settling": return .paused(.settling)
         case "schedule": return .paused(.schedule)
         case "sleep":    return .paused(.sleep)
@@ -284,6 +287,8 @@ public struct ChargeDisplay: Equatable, Sendable {
             return "Charging paused"
         case .paused(.heat):
             return "Charging paused, battery is warm"
+        case .paused(.load):
+            return "Charging paused while the Mac works hard"
         case .paused(.settling):
             return "Charging starts in a moment"
         case .paused(.sleep), .paused(.schedule):
@@ -322,6 +327,8 @@ public struct ChargeDisplay: Equatable, Sendable {
                                      : "Holding the level where it is"
         case .paused(.heat):
             return "Charging paused, battery is warm"
+        case .paused(.load):
+            return "Charging resumes when the Mac is less busy"
         case .paused(.settling):
             return "Charging resumes in a moment"
         case .paused(.schedule):
@@ -355,6 +362,7 @@ public struct ChargeDisplay: Equatable, Sendable {
         case .draining(let to): return "Draining to \(to)% · \(pct)%"
         case .paused(.user): return "Charging paused"
         case .paused(.heat): return "Charging paused, battery warm"
+        case .paused(.load): return "Charging paused, Mac is busy"
         case .paused(.settling): return "Charging starts in a moment"
         case .paused(.schedule): return "A schedule is holding charging"
         case .paused(.sleep): return "Charging cut for sleep"
