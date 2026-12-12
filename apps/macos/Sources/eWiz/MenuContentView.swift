@@ -945,6 +945,7 @@ struct MenuContentView: View {
         case .charging:          return "batteryLow"      // charging gently
         case .holding:           return chargeLimit.discharging ? "batteryLow" : "pause"
         case .paused(.heat):     return "thermometer"
+        case .paused(.load):     return "cpu"
         case .paused(.settling): return "sleep"
         case .paused(.schedule): return "clock"
         default:                 return "pause"

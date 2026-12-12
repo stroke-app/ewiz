@@ -123,6 +123,11 @@ final class Daemon: @unchecked Sendable {
     /// because Sealed Sleep, the pmset toggles and Always Active need no such key.
     private var chargeControlSupported = false
 
+    /// "Pause charging under heavy load": what the load has been doing, and the CPU
+    /// baseline it is measured against. See `LoadPause`.
+    private var loadPause = LoadPause.State()
+    private var cpuSampler = CPULoadSampler()
+
     // Held IOPMAssertion preventing idle sleep (0 = none held).
     private var idleSleepAssertion: IOPMAssertionID = 0
 
@@ -607,6 +612,9 @@ final class Daemon: @unchecked Sendable {
         // active schedule window (first match wins) + ready-by top-up; both feed the decision below
         let activeSchedule = cfg.schedules.first { $0.isActive(at: now) }
         let topUp = topUpBypassActive(cfg, level: level, now: now)
+        // charge windows, ready-by top-up, and calibration all bypass the limit ceiling
+        let bypassLimit = cfg.calibrateToFull || topUp || (activeSchedule?.action == .charge)
+        let loadHold = loadPauseHolds(cfg, snap, level: level, bypass: bypassLimit, now: now)
         var desired = true
         var reason: String? = nil
 
@@ -624,9 +632,6 @@ final class Daemon: @unchecked Sendable {
             // hold/discharge window keeps charging off (discharge itself is driven in manageDischarge)
             desired = false; reason = "schedule"
         } else {
-            // charge windows, ready-by top-up, and calibration all bypass the limit ceiling
-            let bypassLimit = cfg.calibrateToFull || topUp || (activeSchedule?.action == .charge)
-
             // Hysteresis band, tracked via `holdingAtLimit` (not the raw SMC flag, which
             // duty-cycling toggles): hold once we reach the limit, and keep holding while
             // coasting down through the band until we drop below (limit − resumeMargin),
@@ -660,6 +665,9 @@ final class Daemon: @unchecked Sendable {
                     }
                 }
             }
+            // The Mac is working hard: leave the battery alone until it isn't. After the
+            // limit and the heat cap so their reasons are the ones reported when they apply.
+            if desired, loadHold { desired = false; reason = "load" }
         }
 
         // Duty-cycle to the requested power.
@@ -670,8 +678,7 @@ final class Daemon: @unchecked Sendable {
         lastPauseReason = chargeControlSupported ? (desired ? (enable ? nil : "slow") : reason) : nil
         ensure(enabled: enable, current: charging)
         updateHoldAnchor(cfg, snap)
-        applyNativeLimit(nativeLimitWanted(cfg, bypass: cfg.calibrateToFull || topUp
-                                               || activeSchedule?.action == .charge), now: now)
+        applyNativeLimit(nativeLimitWanted(cfg, bypass: bypassLimit), now: now)
         manageDischarge(cfg, snap, scheduleDischarge: activeSchedule?.action == .discharge)
         // With no charge-inhibit key the branch above has no lever and deliberately reports
         // nothing, so the answer to "why has it stopped" comes from the lever this Mac does
@@ -701,6 +708,43 @@ final class Daemon: @unchecked Sendable {
     /// How long to wait before the next tick (see `TickPolicy`). The clamshell read is
     /// skipped unless the config could actually allow a back-off, so the common case
     /// costs nothing.
+    /// Whether "pause charging under heavy load" holds charging this tick.
+    ///
+    /// Only where there is a charge-inhibit key to hold it with. Without one the levers
+    /// are macOS's limit, which can't pause at an arbitrary level, and cutting the adapter,
+    /// which would run a busy Mac off its battery: the opposite of the point.
+    ///
+    /// A request for charge (calibration, a charge window, a ready-by top-up) switches it
+    /// off for as long as it lasts, and so does unplugging. The CPU is read only while the
+    /// switch is on and the adapter is in.
+    private func loadPauseHolds(_ cfg: EWizConfig, _ snap: BatterySnapshot,
+                                level: Int, bypass: Bool, now: Date) -> Bool {
+        let active = cfg.pauseUnderLoad && chargeControlSupported && snap.onExternalPower && !bypass
+        guard active else {
+            if loadPause.holdsCharging { log("load pause: released") }
+            loadPause = LoadPause.State()
+            cpuSampler.reset()
+            return false
+        }
+        let load = LoadPause.Load(
+            cpuPercent: cpuSampler.sample(now: now),
+            thermalPressure: ProcessInfo.processInfo.thermalState.rawValue
+                >= ProcessInfo.ThermalState.serious.rawValue)
+        let was = loadPause.holdsCharging
+        loadPause = LoadPause.step(loadPause, active: true, level: level,
+                                   cpuThreshold: cfg.pauseUnderLoadCpu,
+                                   floor: cfg.pauseUnderLoadFloor,
+                                   load: load, now: now)
+        if loadPause.holdsCharging != was {
+            let cpu = load.cpuPercent.map { "\(Int($0))%" } ?? "n/a"
+            log(loadPause.holdsCharging
+                ? "load pause: holding charging (CPU \(cpu)\(load.thermalPressure ? ", thermal pressure" : ""))"
+                : loadPause.refilling ? "load pause: under the floor at \(level)%, charging"
+                                      : "load pause: released (CPU \(cpu))")
+        }
+        return loadPause.holdsCharging
+    }
+
     private func nextInterval(_ cfg: EWizConfig, _ snap: BatterySnapshot) -> Double {
         guard TickPolicy.hasNothingToManage(cfg, onExternalPower: snap.onExternalPower)
         else { return TickPolicy.active }

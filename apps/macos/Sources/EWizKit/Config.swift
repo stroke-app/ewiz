@@ -90,6 +90,12 @@ public struct EWizConfig: Codable, Equatable, Sendable {
     public var calibrateToFull: Bool
     /// Charging paused until this time (nil = not paused; distantFuture = until resumed).
     public var pauseUntil: Date?
+    /// Hold charging while the Mac is working hard, and resume once it isn't. See `LoadPause`.
+    public var pauseUnderLoad: Bool
+    /// System-wide CPU use (%) at or above which the Mac counts as working hard.
+    public var pauseUnderLoadCpu: Int
+    /// Battery level (%) under which charging runs however busy the Mac is.
+    public var pauseUnderLoadFloor: Int
     /// Sealed Sleep: power memory down when the lid shuts, and switch off everything that
     /// would wake the Mac while it is. See `SealedSleep` for what that buys and what it costs.
     public var sealedSleep: Bool
@@ -132,6 +138,9 @@ public struct EWizConfig: Codable, Equatable, Sendable {
                 chargePower: Int = 100,
                 calibrateToFull: Bool = false,
                 pauseUntil: Date? = nil,
+                pauseUnderLoad: Bool = false,
+                pauseUnderLoadCpu: Int = LoadPause.defaultCpuPercent,
+                pauseUnderLoadFloor: Int = LoadPause.defaultFloor,
                 sealedSleep: Bool = false,
                 sealedSleepFastWake: Bool = SealedSleep.fastWakeIsDefault,
                 sealedSleepHibernateAfter: Int = 20,
@@ -166,6 +175,9 @@ public struct EWizConfig: Codable, Equatable, Sendable {
         self.chargePower = min(100, max(0, chargePower))
         self.calibrateToFull = calibrateToFull
         self.pauseUntil = pauseUntil
+        self.pauseUnderLoad = pauseUnderLoad
+        self.pauseUnderLoadCpu = pauseUnderLoadCpu
+        self.pauseUnderLoadFloor = pauseUnderLoadFloor
         self.sealedSleep = sealedSleep
         self.sealedSleepFastWake = sealedSleepFastWake
         self.sealedSleepHibernateAfter = sealedSleepHibernateAfter
@@ -216,6 +228,11 @@ public struct EWizConfig: Codable, Equatable, Sendable {
             ?? (slowCharge ? 50 : 100)))
         calibrateToFull = try c.decodeIfPresent(Bool.self, forKey: .calibrateToFull) ?? false
         pauseUntil = try c.decodeIfPresent(Date.self, forKey: .pauseUntil)
+        pauseUnderLoad = try c.decodeIfPresent(Bool.self, forKey: .pauseUnderLoad) ?? false
+        pauseUnderLoadCpu = try c.decodeIfPresent(Int.self, forKey: .pauseUnderLoadCpu)
+            ?? LoadPause.defaultCpuPercent
+        pauseUnderLoadFloor = try c.decodeIfPresent(Int.self, forKey: .pauseUnderLoadFloor)
+            ?? LoadPause.defaultFloor
         // Migrate: the Normal/Deep "sleep depth" picker this replaced wrote the same
         // hibernatemode, so anyone who had chosen Deep was already asking for Sealed Sleep
         // and keeps it. The old key has no property left to synthesise a case for, hence

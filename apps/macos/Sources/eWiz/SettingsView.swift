@@ -470,6 +470,37 @@ struct SettingsView: View {
                             infoRow("Held. The battery stays around the level it was at when you switched this on, instead of climbing to full.",
                                     systemImage: "pause")
                         }
+                        // Needs a real charge switch: without one the only way to stop a
+                        // charge is to run the Mac off its battery, which defeats this.
+                        if chargeLimit.chargePowerSupported {
+                            divider
+                            toggleRow("Pause charging under heavy load",
+                                      "Stops charging while the Mac works hard, so the battery adds no heat. Charging resumes when it calms down.",
+                                      isOn: bind(\.pauseUnderLoad))
+                            if chargeLimit.pauseUnderLoad {
+                                divider
+                                stepperRow("When CPU use is above",
+                                           value: "\(chargeLimit.pauseUnderLoadCpu)%",
+                                           binding: Binding(
+                                            get: { Double(chargeLimit.pauseUnderLoadCpu) },
+                                            set: { chargeLimit.pauseUnderLoadCpu = Int($0); chargeLimit.apply() }),
+                                           range: Double(LoadPause.cpuRange.lowerBound)...Double(LoadPause.cpuRange.upperBound),
+                                           step: 5)
+                                divider
+                                stepperRow("Always charge below",
+                                           value: "\(chargeLimit.pauseUnderLoadFloor)%",
+                                           binding: Binding(
+                                            get: { Double(chargeLimit.pauseUnderLoadFloor) },
+                                            set: { chargeLimit.pauseUnderLoadFloor = Int($0); chargeLimit.apply() }),
+                                           range: Double(LoadPause.floorRange.lowerBound)...Double(LoadPause.floorRange.upperBound),
+                                           step: 5)
+                                if chargeLimit.pauseReason == "load" {
+                                    divider
+                                    infoRow("Paused now. The Mac is busy, so the battery is left alone.",
+                                            systemImage: "cpu")
+                                }
+                            }
+                        }
                     }
 
                     advanced {
@@ -1977,8 +2008,9 @@ struct SettingsView: View {
     }
 
     private func stepperRow(_ title: String, value: String,
-                            binding: Binding<Double>, range: ClosedRange<Double>) -> some View {
-        Stepper(value: binding, in: range, step: 1) {
+                            binding: Binding<Double>, range: ClosedRange<Double>,
+                            step: Double = 1) -> some View {
+        Stepper(value: binding, in: range, step: step) {
             HStack {
                 Text(title).font(.callout)
                 Spacer()
